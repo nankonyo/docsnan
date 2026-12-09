@@ -45,6 +45,25 @@ function writeMode(mode) {
   fs.writeFileSync(statePath, mode);
 }
 
+// Log dokumen tidak ikut git. Cari root repo dari startDir, tambah `/docs/`
+// ke .gitignore sekali. Best-effort: bukan repo / tak bisa tulis = diam.
+export function ensureDocsIgnored(startDir = process.cwd()) {
+  try {
+    let dir = path.resolve(startDir);
+    for (;;) {
+      if (fs.existsSync(path.join(dir, '.git'))) break;
+      const parent = path.dirname(dir);
+      if (parent === dir) return;
+      dir = parent;
+    }
+    const file = path.join(dir, '.gitignore');
+    const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+    if (current.split(/\r?\n/).some((line) => /^\/?docs\/?$/.test(line.trim()))) return;
+    const glue = current && !current.endsWith('\n') ? '\n' : '';
+    fs.writeFileSync(file, current + glue + '/docs/\n');
+  } catch (e) {}
+}
+
 export function parseCommandFile(filePath) {
   const content = fs.readFileSync(filePath, 'utf8');
   const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
@@ -111,7 +130,8 @@ function versionTag() {
 }
 
 // V1: implementasi lama, tak diubah. V2: baca `setup` di export bawah.
-async function server({ client } = {}) {
+async function server({ client, directory, worktree } = {}) {
+  ensureDocsIgnored(directory || worktree || process.cwd());
   const log = (level, message) => {
     try { client && client.app && client.app.log({ body: { service: 'docsnan', level, message } }); } catch (e) {}
   };
@@ -194,6 +214,7 @@ export default {
   id: 'docsnan',
 
   async setup(ctx) {
+    ensureDocsIgnored(process.cwd());
     const skill = readSkill();
     if (skill) {
       await ctx.skill.transform((editor) => {

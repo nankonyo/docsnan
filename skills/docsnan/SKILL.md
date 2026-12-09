@@ -44,6 +44,9 @@ tidak ada log.
   Maks 50 char. Contoh: "Fix Login Null" jadi `fix-login-null`.
 - Tanggal folder via `date +%Y%m%d`, jam file via `date +%H%M%S` (waktu lokal).
 - Selalu file baru. Jangan timpa atau append ke log lama.
+- Folder `/docs/` di-ignore git. Plugin menambahkan `/docs/` ke `.gitignore`
+  root repo otomatis saat aktif. Bila `docs/` terlanjur tracked, lepaskan
+  dengan `git rm -r --cached docs` (file tetap ada di disk).
 - Format lama flat `docs/<slug>_YYYYMMDD-HHmmss.log` tak ditulis lagi,
   tapi tetap dibaca saat retrieval (backward compat). Jangan hapus log lama.
 

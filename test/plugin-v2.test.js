@@ -6,6 +6,9 @@ const path = require('path');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'docsnan-v2-'));
 process.env.XDG_CONFIG_HOME = tmp;
+fs.mkdirSync(path.join(tmp, '.git'));
+fs.writeFileSync(path.join(tmp, '.gitignore'), 'node_modules/\n');
+process.chdir(tmp);
 
 async function loadPlugin() {
   return (await import('../.opencode/plugins/docsnan.mjs')).default;
@@ -64,6 +67,27 @@ test('V1 server() keeps config/system/command hooks', async () => {
   assert.equal(typeof hooks['experimental.chat.system.transform'], 'function');
   assert.equal(typeof hooks['command.execute.before'], 'function');
 });
+test('setup adds /docs/ to gitignore once', async () => {
+  const plugin = await loadPlugin();
+  await plugin.setup(mockCtx());
+  await plugin.setup(mockCtx());
+  const ignore = fs.readFileSync(path.join(tmp, '.gitignore'), 'utf8');
+  assert.equal(ignore.split(/\r?\n/).filter((line) => line.trim() === '/docs/').length, 1);
+});
+
+test('ensureDocsIgnored finds repo root from subdir, skips non-repo', async () => {
+  const { ensureDocsIgnored } = await import('../.opencode/plugins/docsnan.mjs');
+  const sub = path.join(tmp, 'a', 'b');
+  fs.mkdirSync(sub, { recursive: true });
+  fs.writeFileSync(path.join(tmp, '.gitignore'), 'node_modules/\n');
+  ensureDocsIgnored(sub);
+  assert.match(fs.readFileSync(path.join(tmp, '.gitignore'), 'utf8'), /^\/docs\/$/m);
+
+  const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'docsnan-plain-'));
+  ensureDocsIgnored(plain);
+  assert.equal(fs.existsSync(path.join(plain, '.gitignore')), false);
+});
+
 test('context hook injects when on, silent when off', async () => {
   const plugin = await loadPlugin();
   const ctx = mockCtx();
